@@ -2,12 +2,18 @@ import subprocess
 import statistics
 import json
 from utils.sage_bridge import run_sage
+from utils.validation import validate_curve_params, ValidationError
 
 def analyze_curve(p, a, b):
     """
     analyzes elliptic curve parameters over GF(p).
     returns a dictionary of findings.
     """
+    try:
+        p, a, b = validate_curve_params(p, a, b)
+    except ValidationError as e:
+        return {"error": str(e)}
+
     sage_code = f"""
 import json
 
@@ -62,7 +68,13 @@ def solve_ecdlp(p, a, b, trials=5, seed=1, timeout=300):
     discrete_log(Q, G). Returns a JSON-serialisable dict.
     """
     # coercing to int means only integers ever reach the f-string below (Section 4.5)
-    p, a, b, trials, seed = int(p), int(a), int(b), int(trials), int(seed)
+    try:
+        p, a, b = validate_curve_params(p, a, b)
+        trials, seed = int(trials), int(seed)
+        if trials < 1:
+            raise ValidationError("trials must be at least 1")
+    except (ValidationError, ValueError) as e:
+        return {"error": str(e)}
 
     sage_code = f"""
 import json
