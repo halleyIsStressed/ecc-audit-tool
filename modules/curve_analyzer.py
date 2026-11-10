@@ -1,6 +1,7 @@
 import subprocess
 import statistics
 import json
+from utils.sage_bridge import run_sage
 
 def analyze_curve(p, a, b):
     """
@@ -52,37 +53,7 @@ except Exception as e:
 
 print(json.dumps(findings))
 """
-
-    result = subprocess.run(
-        ["wsl", "-d", "Ubuntu-22.04", "sage", "-c", sage_code],
-        capture_output=True, text=True
-    )
-
-    if result.returncode != 0:
-        return {"error": result.stderr.strip()}
-
-    try:
-        return json.loads(result.stdout.strip())
-    except json.JSONDecodeError:
-        return {"error": f"Failed to parse output: {result.stdout.strip()}"}
-
-def _run_sage(sage_code, timeout=None):
-    # runs a Sage code string in WSL and returns the parsed JSON dict
-    # (this is the piece that moves into utils/sage_bridge.py later)
-    try:
-        result = subprocess.run(
-            ["wsl", "-d", "Ubuntu-22.04", "sage", "-c", sage_code],
-            capture_output=True, text=True, timeout=timeout
-        )
-    except subprocess.TimeoutExpired:
-        return {"error": f"Timed out after {timeout}s"}
-
-    if result.returncode != 0:
-        return {"error": result.stderr.strip()}
-    try:
-        return json.loads(result.stdout.strip())
-    except json.JSONDecodeError:
-        return {"error": f"Failed to parse output: {result.stdout.strip()}"}
+    return run_sage(sage_code)
 
 def solve_ecdlp(p, a, b, trials=5, seed=1, timeout=300):
     """
@@ -148,7 +119,7 @@ except Exception as e:
 print(json.dumps(result))
 """
 
-    out = _run_sage(sage_code, timeout)
+    out = run_sage(sage_code, timeout)
     if out.get("error"):
         return out
 
@@ -193,7 +164,7 @@ if found is None:
 
 print(json.dumps(found))
 """
-    return _run_sage(sage_code, timeout)
+    return run_sage(sage_code, timeout)
 
 def run_ecdlp_scaling(bit_sizes=(16, 20, 24, 28, 32, 36), trials=5, seed=1, timeout=300):
     """Runs solve_ecdlp on one random prime-order curve per bit size."""
