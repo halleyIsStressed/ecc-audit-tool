@@ -1,5 +1,8 @@
 import argparse
 import sys
+import json
+import os
+from datetime import datetime, timezone
 
 sys.path.append(".")
 
@@ -21,13 +24,37 @@ from modules.attack_engine import (
     run_invalid_curve_scaling, run_subgroup_scaling,
 )
 
+SESSION_LOG_PATH = "data/session_log.json"
+
+
+def append_to_session_log(command_name, findings):
+    """
+    Appends one command's findings to the running session log, used by
+    the 'report' command to build the consolidated Module 8 report.
+    Only called when --save is passed.
+    """
+    os.makedirs(os.path.dirname(SESSION_LOG_PATH), exist_ok=True)
+
+    entry = {
+        "command": command_name,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "findings": findings,
+    }
+
+    log = []
+    if os.path.exists(SESSION_LOG_PATH):
+        with open(SESSION_LOG_PATH) as f:
+            try:
+                log = json.load(f)
+            except json.JSONDecodeError:
+                log = []
+
+    log.append(entry)
+    with open(SESSION_LOG_PATH, "w") as f:
+        json.dump(log, f, indent=2)
+
 
 def resolve_curve(args, default_generator=generate_prime_order_curve):
-    """
-    Returns (p, a, b) from either explicit --p/--a/--b, or by generating
-    one at --bits using the given generator. Exits with a clean message
-    on failure rather than letting a module crash on bad input.
-    """
     if args.p is not None and args.a is not None and args.b is not None:
         return args.p, args.a, args.b
 
@@ -57,6 +84,9 @@ def cmd_curve_analysis(args):
         else:
             print(f"Median time: {result['median_seconds']:.6f}s over {result['trials']} trials, "
                   f"success: {result['success']}")
+        findings = {"curve_analysis": findings, "ecdlp": result}
+
+    return findings
 
 
 def cmd_special_structure(args):
@@ -69,6 +99,7 @@ def cmd_special_structure(args):
 
     findings = analyze_special_structure(p, a, b)
     print(interpret_special_structure(findings))
+    return findings
 
 
 def cmd_nonce_reuse(args):
@@ -76,15 +107,17 @@ def cmd_nonce_reuse(args):
     gen = generate_signatures(p, a, b, reuse_nonce=not args.no_reuse, seed=args.seed)
     if gen.get("error"):
         print(f"Error!!! {gen['error']}!")
-        return
+        return gen
     f = detect_nonce_reuse(gen["signatures"], gen["n"], e_list=[int(s["e"]) for s in gen["signatures"]])
     print(interpret_nonce_reuse(f))
+    return f
 
 
 def cmd_invalid_curve(args):
     p, a, b = resolve_curve(args)
     result = assess_invalid_curve_vulnerability(p, a, b, q=args.q, seed=args.seed)
     print(interpret_invalid_curve(result))
+    return result
 
 
 def cmd_small_subgroup(args):
@@ -99,12 +132,14 @@ def cmd_small_subgroup(args):
         p, a, b = resolve_curve(args)
     result = assess_subgroup_vulnerability(p, a, b, q=args.q, seed=args.seed)
     print(interpret_subgroup_vulnerability(result))
+    return result
 
 
 def cmd_attack_ecdsa(args):
     p, a, b = resolve_curve(args)
     result = demonstrate_ecdsa_key_recovery(p, a, b, seed=args.seed)
     print(result)
+    return result
 
 
 def cmd_attack_ecdh(args):
@@ -114,6 +149,7 @@ def cmd_attack_ecdh(args):
     else:
         result = demonstrate_ecdh_key_recovery_subgroup(p, a, b, seed=args.seed)
     print(result)
+    return result
 
 
 def cmd_scale(args):
@@ -134,16 +170,19 @@ def cmd_scale(args):
 
     if result.get("error"):
         print(f"Error!!! {result['error']}!")
-        return
+        return result
 
     print(f"{'q':>6} {'round t(s)':>12} {'cum t(s)':>10} {'bits rec.':>10} {'% rec.':>8} {'full key':>9}")
     for row in result["rows"]:
         print(f"{row['q']:>6} {row['round_time_seconds']:>12.6f} {row['cumulative_time_seconds']:>10.6f} "
               f"{row['bits_recovered']:>10} {row['percent_recovered']:>8}{'%':<1} {str(row['full_key_recovered']):>9}")
+    return result
 
 
 def build_parser():
     parser = argparse.ArgumentParser(description="ECC Audit Tool - empirical study of ECC failure modes")
+    parser.add_argument("--save", action="store_true",
+                         help="append this run's findings to the session log for later reporting")
     sub = parser.add_subparsers(dest="command", required=True)
 
     def add_curve_args(p):
@@ -203,4 +242,8 @@ def build_parser():
 if __name__ == "__main__":
     parser = build_parser()
     args = parser.parse_args()
-    args.func(args)
+    findings = args.func(args)
+
+    if args.save:
+        append_to_session_log(args.command, findings)
+        print(f"\n[saved to {SESSION_LOG_PATH}]")

@@ -80,7 +80,7 @@ def _crt_recover_private_key(p, a, b, get_round_fn, small_factors, actual_key, n
 
     elapsed = _time.perf_counter() - total_start
     bits_recovered = product.bit_length() if product > 1 else 0
-    percent_recovered = round(100 * bits_recovered / bits_total, 2)
+    percent_recovered = round(min(100.0, 100 * bits_recovered / bits_total), 2)
 
     if not congruences:
         return {
