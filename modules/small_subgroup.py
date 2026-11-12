@@ -15,8 +15,7 @@ def _to_int(value, name):
 
 # small prime factors are searched for up to this bound; large composite
 # cofactors are reported as "not fully factored" rather than hanging
-SMALL_FACTOR_BOUND = 100000
-
+SMALL_FACTOR_BOUND = 300
 
 def find_low_order_points(p, a, b, seed=1):
     """
@@ -53,8 +52,6 @@ try:
                 small_factors.append(q)
             remaining //= q
         q = next_prime(q)
-    if remaining > 1 and remaining <= BOUND:
-        small_factors.append(int(remaining))
 
     fully_factored = (remaining == 1)
 
@@ -295,6 +292,76 @@ for _ in range({max_attempts}):
 
 if found is None:
     found = {{"error": "no suitable cofactor curve found in {max_attempts} attempts"}}
+
+print(json.dumps(found))
+"""
+    return run_sage(sage_code, timeout=300)
+
+def generate_multi_factor_cofactor_curve(bits, min_num_factors=2, min_cofactor=4,
+                                           max_cofactor_bits=20, seed=1, max_attempts=5000):
+    """
+    finds a random curve over a prime field of the given bit size whose
+    group order N = h * n, where n is prime and h factors into at least
+    min_num_factors distinct small primes (via trial division up to
+    SMALL_FACTOR_BOUND). Unlike generate_cofactor_curve(), this is built
+    for CRT-based full key recovery, which needs several independent
+    small-q points, not just one.
+    """
+    bits, min_num_factors, min_cofactor, max_cofactor_bits, seed, max_attempts = (
+        int(bits), int(min_num_factors), int(min_cofactor),
+        int(max_cofactor_bits), int(seed), int(max_attempts)
+    )
+    if bits < 8:
+        return {"error": "bits must be at least 8"}
+
+    sage_code = f"""
+import json
+
+set_random_seed({seed})
+bits = {bits}
+BOUND = {SMALL_FACTOR_BOUND}
+found = None
+
+for _ in range({max_attempts}):
+    p = int(random_prime(2**bits - 1, proof=False, lbound=2**(bits - 1)))
+    a = int(randint(0, p - 1))
+    b = int(randint(0, p - 1))
+    try:
+        E = EllipticCurve(GF(p), [a, b])
+    except ArithmeticError:
+        continue
+    N = E.order()
+
+    # trial-divide out small prime factors
+    factors = []
+    remaining = N
+    q = 2
+    while q <= BOUND and q * q <= remaining:
+        if remaining % q == 0:
+            factors.append(int(q))
+            while remaining % q == 0:
+                remaining //= q
+        q = next_prime(q)
+
+    if len(factors) < {min_num_factors}:
+        continue
+
+    h = N // remaining  # product of all small factors found (with multiplicity removed above)
+    if h < {min_cofactor} or h.nbits() > {max_cofactor_bits}:
+        continue
+    n = remaining
+    if not n.is_prime() or n == p:
+        continue
+
+    found = {{
+        "p": p, "a": a, "b": b,
+        "order": int(N), "cofactor": int(h), "subgroup_order": int(n),
+        "small_prime_factors": factors
+    }}
+    break
+
+if found is None:
+    found = {{"error": "no suitable multi-factor curve found in {max_attempts} attempts"}}
 
 print(json.dumps(found))
 """
