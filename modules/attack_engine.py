@@ -226,7 +226,7 @@ def run_subgroup_scaling(p, a, b, seed=1):
     first_round = assess_subgroup_vulnerability(p, a, b, q=low_order["low_order_points"][0]["q"], seed=seed)
     if first_round.get("error"):
         return first_round
-    actual_key = first_round["private_key"]
+    actual_key = int(first_round["private_key"])
 
     rows = []
     congruences = []
@@ -251,7 +251,7 @@ def run_subgroup_scaling(p, a, b, seed=1):
 
         bits_recovered = product.bit_length() if product > 1 else 0
         row["bits_recovered"] = bits_recovered
-        row["percent_recovered"] = round(100 * bits_recovered / bits_total, 2)
+        row["percent_recovered"] = round(min(100.0, 100 * bits_recovered / bits_total), 2)
 
         if product >= n:
             try:
@@ -261,6 +261,79 @@ def run_subgroup_scaling(p, a, b, seed=1):
                 row["full_key_recovered"] = False
         else:
             row["full_key_recovered"] = False
+
+        rows.append(row)
+
+    return {
+        "actual_key": actual_key,
+        "n_bits": bits_total,
+        "rows": rows,
+        "error": None,
+    }
+
+def run_invalid_curve_scaling(p, a, b, candidate_qs=None, seed=1):
+    """
+    runs the invalid-curve CRT recovery incrementally, round by round,
+    recording cumulative time, bits recovered, and percent of key
+    recovered after each additional crafted point used. Unlike
+    run_subgroup_scaling(), the attacker here is not limited to
+    factors present in the target curve's own cofactor -- they can
+    request ANY small prime q via craft_invalid_point() on a sibling
+    curve. candidate_qs is therefore attacker-chosen, not discovered.
+    """
+    try:
+        p, a, b = validate_curve_params(p, a, b)
+    except ValidationError as e:
+        return {"error": str(e)}
+
+    if candidate_qs is None:
+        candidate_qs = [3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47]
+
+    from modules.curve_analyzer import analyze_curve
+    curve_info = analyze_curve(p, a, b)
+    if curve_info.get("error"):
+        return curve_info
+    n = int(curve_info["group_order"])
+    bits_total = n.bit_length()
+
+    first_round = assess_invalid_curve_vulnerability(p, a, b, q=candidate_qs[0], seed=seed)
+    if first_round.get("error"):
+        return first_round
+    actual_key = int(first_round["private_key"])
+
+    rows = []
+    congruences = []
+    product = 1
+    cumulative_time = 0.0
+
+    for q in candidate_qs:
+        start = _time.perf_counter()
+        round_result = assess_invalid_curve_vulnerability(p, a, b, q=q, seed=seed)
+        elapsed = _time.perf_counter() - start
+        cumulative_time += elapsed
+
+        row = {"q": q, "round_time_seconds": elapsed, "cumulative_time_seconds": cumulative_time}
+
+        if round_result.get("error") or round_result.get("recovered_d_mod_q") is None:
+            row["congruence_added"] = False
+        else:
+            congruences.append((round_result["recovered_d_mod_q"], q))
+            product *= q
+            row["congruence_added"] = True
+
+        bits_recovered = product.bit_length() if product > 1 else 0
+        row["bits_recovered"] = bits_recovered
+        row["percent_recovered"] = round(min(100.0, 100 * bits_recovered / bits_total), 2)
+        row["full_key_recovered"] = False
+
+        if product >= n:
+            try:
+                combined_r, _ = crt_combine(congruences)
+                row["full_key_recovered"] = (combined_r == actual_key)
+            except ValueError:
+                row["full_key_recovered"] = False
+            rows.append(row)
+            break
 
         rows.append(row)
 
