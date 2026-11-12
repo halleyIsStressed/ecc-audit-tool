@@ -1,0 +1,98 @@
+[
+  {
+    "command": "scale",
+    "timestamp": "2026-11-12T11:01:37.361222+00:00",
+    "findings": {
+      "actual_key": 5299325,
+      "n_bits": 24,
+      "rows": [
+        {
+          "q": 3,
+          "round_time_seconds": 2.1562473000012687,
+          "cumulative_time_seconds": 2.1562473000012687,
+          "congruence_added": true,
+          "bits_recovered": 2,
+          "percent_recovered": 8.33,
+          "full_key_recovered": false
+        },
+        {
+          "q": 5,
+          "round_time_seconds": 2.3016583999997238,
+          "cumulative_time_seconds": 4.4579057000009925,
+          "congruence_added": true,
+          "bits_recovered": 4,
+          "percent_recovered": 16.67,
+          "full_key_recovered": false
+        },
+        {
+          "q": 7,
+          "round_time_seconds": 2.324334800003271,
+          "cumulative_time_seconds": 6.782240500004264,
+          "congruence_added": true,
+          "bits_recovered": 7,
+          "percent_recovered": 29.17,
+          "full_key_recovered": false
+        },
+        {
+          "q": 11,
+          "round_time_seconds": 2.072219400004542,
+          "cumulative_time_seconds": 8.854459900008806,
+          "congruence_added": true,
+          "bits_recovered": 11,
+          "percent_recovered": 45.83,
+          "full_key_recovered": false
+        },
+        {
+          "q": 13,
+          "round_time_seconds": 2.0061376000012388,
+          "cumulative_time_seconds": 10.860597500010044,
+          "congruence_added": true,
+          "bits_recovered": 14,
+          "percent_recovered": 58.33,
+          "full_key_recovered": false
+        },
+        {
+          "q": 17,
+          "round_time_seconds": 2.044081499996537,
+          "cumulative_time_seconds": 12.904679000006581,
+          "congruence_added": true,
+          "bits_recovered": 18,
+          "percent_recovered": 75.0,
+          "full_key_recovered": false
+        },
+        {
+          "q": 19,
+          "round_time_seconds": 2.0122996999998577,
+          "cumulative_time_seconds": 14.916978700006439,
+          "congruence_added": true,
+          "bits_recovered": 23,
+          "percent_recovered": 95.83,
+          "full_key_recovered": false
+        },
+        {
+          "q": 23,
+          "round_time_seconds": 2.0518614999964484,
+          "cumulative_time_seconds": 16.968840200002887,
+          "congruence_added": true,
+          "bits_recovered": 27,
+          "percent_recovered": 100.0,
+          "full_key_recovered": true
+        }
+      ],
+      "error": null
+    }
+  },
+  {
+    "command": "attack-ecdsa",
+    "timestamp": "2026-11-12T11:01:46.503249+00:00",
+    "findings": {
+      "attack_type": "ecdsa_nonce_reuse",
+      "success": true,
+      "recovered_key": "5299325",
+      "actual_key": "5299325",
+      "signatures_required": 2,
+      "time_seconds": 6.170000415295362e-05,
+      "error": null
+    }
+  }
+]
