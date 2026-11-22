@@ -17,6 +17,7 @@ from modules.small_subgroup import (
     generate_cofactor_curve, generate_multi_factor_cofactor_curve,
     assess_subgroup_vulnerability, interpret_subgroup_vulnerability,
 )
+from modules.standard_curves import compare_to_standard_curves, interpret_comparison
 from modules.attack_engine import (
     demonstrate_ecdsa_key_recovery,
     demonstrate_ecdh_key_recovery_invalid_curve,
@@ -179,6 +180,13 @@ def cmd_scale(args):
     return result
 
 
+def cmd_compare_standard(args):
+    p, a, b = resolve_curve(args)
+    result = compare_to_standard_curves(p, a, b)
+    print(interpret_comparison(result))
+    return result
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description="ECC Audit Tool - empirical study of ECC failure modes")
     parser.add_argument("--save", action="store_true",
@@ -235,6 +243,10 @@ def build_parser():
     p6c.add_argument("--vector", choices=["invalid_curve", "subgroup"], default="invalid_curve",
                       help="which attack vector to scale")
     p6c.set_defaults(func=cmd_scale)
+
+    p7 = sub.add_parser("compare", help="Module 2 (FR-07): compare curve against NIST P-256 / secp256k1")
+    add_curve_args(p7)
+    p7.set_defaults(func=cmd_compare_standard)
 
     return parser
 
