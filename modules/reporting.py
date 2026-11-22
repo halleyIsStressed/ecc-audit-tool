@@ -32,6 +32,24 @@ def _load_session_log():
             return []
 
 
+def _check_standard_curve_comparison(command, findings, critical_findings):
+    """
+    handles the 'compare' command's distinct output shape: exact_match
+    is informational (no match is normal/expected, not itself a flaw),
+    but a clearly undersized curve relative to the standards it was
+    compared against is worth surfacing explicitly, beyond what the
+    generic anomalous/supersingular recursion already catches.
+    """
+    if "standard_curves" not in findings or "input" not in findings:
+        return
+
+    input_bits = int(findings["input"]["group_order"]).bit_length()
+    if input_bits < 128:
+        critical_findings.append(
+            f"Input curve ({input_bits}-bit) far below standard curve sizes (~256-bit) ({command})"
+        )
+
+
 def _scan_findings_for_vulnerabilities(command, findings, critical_findings, attack_outcomes):
     """
     Walks a single findings dict (which may itself contain nested dicts,
@@ -50,6 +68,7 @@ def _scan_findings_for_vulnerabilities(command, findings, critical_findings, att
                 critical_findings.append(template.format(command=command))
             if field in ("success", "full_key_recovered"):
                 attack_outcomes.append(bool(findings[field] == bad_value))
+    _check_standard_curve_comparison(command, findings, critical_findings)
 
     # recurse into nested dicts (Module 1's combined curve_analysis/ecdlp shape,
     # and any other module that bundles multiple sub-results together)
