@@ -11,8 +11,8 @@ FACTOR_LIMIT_BITS = 80
 
 def analyze_special_structure(p, a, b):
     """
-    Detects anomalous curves (order == p) and supersingular curves, and computes
-    the embedding degree of the largest prime-order subgroup.
+    detects anomalous curves (order == p) and supersingular curves, and computes
+    the embedding degree of the largest prime-order subgroup
     """
     try:
         p, a, b = validate_curve_params(p, a, b)
