@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# PyCharm / IDE
+.idea/
+
+# Test-run artifacts (synthetic data, but not meaningful outside local testing)
+data/session_log.json
+#data/reports/
+data/configs/*.json
+
+# Keep the data folder structure without committing generated content
+!data/configs/.gitkeep
+!data/reports/.gitkeep
+
+# OS
+.DS_Store
+Thumbs.db
